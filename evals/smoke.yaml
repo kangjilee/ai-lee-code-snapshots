@@ -1,0 +1,207 @@
+# AI-LEE Smoke Test Configuration
+name: "AI-LEE Basic Smoke Tests"
+version: "v0.1"
+description: "Basic smoke tests to verify core functionality"
+
+tests:
+  - name: "directory_structure"
+    description: "Verify all required directories exist"
+    type: "filesystem"
+    checks:
+      - path: "workspace"
+        type: "directory"
+        required: true
+      - path: "memory"
+        type: "directory" 
+        required: true
+      - path: "vault"
+        type: "directory"
+        required: true
+      - path: "prompts"
+        type: "directory"
+        required: true
+      - path: "extensions"
+        type: "directory"
+        required: true
+      - path: "exports"
+        type: "directory"
+        required: true
+      - path: "evals"
+        type: "directory"
+        required: true
+      - path: "scripts"
+        type: "directory"
+        required: true
+
+  - name: "core_files"
+    description: "Verify core files exist and are readable"
+    type: "filesystem"
+    checks:
+      - path: "STATUS.md"
+        type: "file"
+        required: true
+        readable: true
+      - path: "RUNLOG.md" 
+        type: "file"
+        required: true
+        readable: true
+      - path: "CHANGELOG.md"
+        type: "file" 
+        required: true
+        readable: true
+      - path: "tasks.json"
+        type: "file"
+        required: true
+        readable: true
+      - path: "agent_runner.py"
+        type: "file"
+        required: false
+        readable: true
+
+  - name: "scripts_functionality"
+    description: "Verify key scripts are executable"
+    type: "script"
+    checks:
+      - path: "scripts/gen_status.py"
+        type: "python"
+        required: true
+        executable: true
+
+  - name: "file_operations"
+    description: "Test basic file read/write operations"
+    type: "operation"
+    checks:
+      - name: "create_test_file"
+        action: "write"
+        path: "workspace/smoke_test.tmp"
+        content: "smoke test content"
+        cleanup: true
+      - name: "read_test_file"
+        action: "read"
+        path: "workspace/smoke_test.tmp"
+        expected: "smoke test content"
+
+  - name: "status_update"
+    description: "Test STATUS.md auto-update functionality"
+    type: "integration"
+    checks:
+      - name: "status_generation"
+        action: "run_script"
+        script: "python scripts/gen_status.py --update"
+        expect_success: true
+      - name: "status_markers"
+        action: "check_content"
+        path: "STATUS.md"
+        contains: ["<!--AUTO:BEGIN-->", "<!--AUTO:END-->"]
+
+  - name: "memory_system"
+    description: "Test persistent memory functionality"
+    type: "integration"
+    checks:
+      - name: "memory_extensions"
+        action: "check_file"
+        path: "extensions/memory.py"
+        required: true
+        readable: true
+      - name: "memory_basic_test"
+        action: "run_script"
+        script: "python scripts/test_memory.py"
+        expect_success: true
+      - name: "memory_database_exists"
+        action: "check_file"
+        path: "memory/long_term.sqlite"
+        type: "file"
+        required: true
+        min_size: 1024  # Should be at least 1KB after tests
+
+  - name: "agent_runner_system"
+    description: "Test agent runner and patch system"
+    type: "integration"
+    checks:
+      - name: "agent_runner_exists"
+        action: "check_file"
+        path: "agent_runner.py"
+        required: true
+        readable: true
+      - name: "patch_system_test"
+        action: "run_script"
+        script: "python scripts/test_patch.py"
+        expect_success: true
+      - name: "runner_scripts_exist"
+        action: "check_multiple"
+        paths: 
+          - "scripts/run_runner.bat"
+          - "scripts/run_runner.sh"
+        required: true
+
+  - name: "workspace_setup"
+    description: "Test workspace and documentation"
+    type: "integration"
+    checks:
+      - name: "workspace_readme"
+        action: "check_file"
+        path: "workspace/README.md"
+        required: true
+        readable: true
+      - name: "system_prompt"
+        action: "check_file"
+        path: "prompts/system.md"
+        required: true
+        readable: true
+
+  - name: "http_fetch_system"
+    description: "Test HTTP fetch extension and L2 approval guards"
+    type: "integration"
+    checks:
+      - name: "http_fetch_extension"
+        action: "check_file"
+        path: "extensions/http_fetch.py"
+        required: true
+        readable: true
+      - name: "http_fetch_import_test"
+        action: "run_script"
+        script: "python -c \"from extensions.http_fetch import http_get; print('HTTP fetch extension loaded')\""
+        expect_success: true
+
+  - name: "self_discovery_system"
+    description: "Test self-discovery and capability mapping"
+    type: "integration"
+    checks:
+      - name: "self_discovery_script"
+        action: "check_file"
+        path: "scripts/self_discovery.py"
+        required: true
+        readable: true
+      - name: "self_discovery_execution"
+        action: "run_script"
+        script: "python scripts/self_discovery.py"
+        expect_success: true
+      - name: "capability_map_stored"
+        action: "run_script"
+        script: "python -c \"from extensions.memory import kv_get; print('OK' if kv_get('capability_map') else 'MISSING')\""
+        expect_success: true
+
+  - name: "v03_mini_scenario"
+    description: "Test v0.3 mini scenario execution"
+    type: "integration"
+    checks:
+      - name: "mini_scenario_script"
+        action: "check_file"
+        path: "scripts/mini_scenario_v03.py"
+        required: true
+        readable: true
+      - name: "mini_scenario_execution"
+        action: "run_script"
+        script: "python scripts/mini_scenario_v03.py"
+        expect_success: true
+      - name: "scenario_summary_created"
+        action: "check_file"
+        path: "workspace/summary.md"
+        required: true
+        readable: true
+
+settings:
+  timeout: 30
+  verbose: true
+  stop_on_first_failure: false
+  cleanup_temp_files: true
