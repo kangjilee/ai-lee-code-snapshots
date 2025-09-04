@@ -1,0 +1,12 @@
+﻿exports/
+logs/
+__pycache__/
+vault/
+temp_repo/
+*.sqlite
+*.db
+*.bin
+*.tgz
+*.zip
+.env
+.env.*
